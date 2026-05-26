@@ -1,0 +1,8 @@
+fastapi[all]
+sqlalchemy
+alembic
+asyncpg
+psycopg2-binary
+pydantic
+pydantic-settings
+uvicorn
