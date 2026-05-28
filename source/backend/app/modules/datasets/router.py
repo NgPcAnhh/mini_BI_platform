@@ -5,6 +5,7 @@ import uuid
 
 from app.core.database import get_db
 from app.modules.datasets import schemas, service
+from app.models.dataset import Dataset
 
 router = APIRouter()
 
@@ -47,7 +48,7 @@ async def import_excel(
 ):
     try:
         return await service.import_excel(db, req)
-    except Exception as e:
+    except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.delete("/{dataset_id}")
@@ -55,7 +56,7 @@ async def delete_dataset(
     dataset_id: uuid.UUID,
     db: AsyncSession = Depends(get_db)
 ):
-    dataset_obj = await db.get(service.Dataset, dataset_id)
+    dataset_obj = await db.get(Dataset, dataset_id)
     if not dataset_obj:
         raise HTTPException(status_code=404, detail="Dataset not found")
     await service.delete_dataset(db, dataset_obj)

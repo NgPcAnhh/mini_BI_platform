@@ -30,13 +30,9 @@ async def update_chart(db: AsyncSession, chart_id: uuid.UUID, chart_in: ChartCre
     chart = await db.get(Chart, chart_id)
     if not chart:
         return None
-    chart.name = chart_in.name
-    chart.description = chart_in.description
-    chart.dataset_id = chart_in.dataset_id
-    chart.chart_type = chart_in.chart_type
-    chart.encodings = chart_in.encodings
-    chart.echarts_option = chart_in.echarts_option
-    chart.transform_config = chart_in.transform_config
+    update_data = chart_in.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(chart, field, value)
     
     await db.commit()
     await db.refresh(chart)

@@ -8,6 +8,13 @@ from app.modules.queries import schemas, service
 
 router = APIRouter()
 
+@router.post("/preview", response_model=schemas.QueryPreviewResponse)
+async def preview_query(
+    req: schemas.QueryPreviewRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    return await service.execute_preview(db, req)
+
 @router.post("/", response_model=schemas.QueryResponse)
 async def create_query(
     req: schemas.QueryCreate,
@@ -38,10 +45,3 @@ async def list_queries(
     db: AsyncSession = Depends(get_db)
 ):
     return await service.get_queries(db, workspace_id)
-
-@router.post("/preview", response_model=schemas.QueryPreviewResponse)
-async def preview_query(
-    req: schemas.QueryPreviewRequest,
-    db: AsyncSession = Depends(get_db)
-):
-    return await service.execute_preview(db, req)

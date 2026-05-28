@@ -7,7 +7,9 @@ from app.models.data_source import DataSource
 from app.modules.queries.schemas import QueryCreate, QueryUpdate, QueryPreviewRequest, QueryPreviewResponse
 from app.modules.data_sources.service import decrypt_password
 
-async def validate_sql(sql_text: str) -> bool:
+import re
+
+async def validate_sql(sql_text: str):
     # Basic MVP validation
     forbidden_keywords = [
         'insert', 'update', 'delete', 'drop', 'alter', 'truncate', 
@@ -17,12 +19,17 @@ async def validate_sql(sql_text: str) -> bool:
     for keyword in forbidden_keywords:
         if keyword in sql_lower:
             # simple check, a real parser is better
-            return False
-    return True
+            raise ValueError("SQL not allowed. Only SELECT is permitted.")
+            
+    # Block access to the 'system' schema
+    if re.search(r'\b(system|["\']system["\'])\s*\.', sql_lower):
+        raise ValueError("Access to the 'system' schema is restricted.")
 
 async def execute_preview(db: AsyncSession, req: QueryPreviewRequest) -> QueryPreviewResponse:
-    if not await validate_sql(req.sql_text):
-        return QueryPreviewResponse(columns=[], rows=[], error="SQL not allowed. Only SELECT is permitted.")
+    try:
+        await validate_sql(req.sql_text)
+    except ValueError as e:
+        return QueryPreviewResponse(columns=[], rows=[], error=str(e))
         
     ds = await db.get(DataSource, req.data_source_id)
     if not ds:
@@ -41,8 +48,13 @@ async def execute_preview(db: AsyncSession, req: QueryPreviewRequest) -> QueryPr
             )
             
             if req.schema_name:
+                if req.schema_name.lower().strip('"\ ') == 'system':
+                    await conn.close()
+                    return QueryPreviewResponse(columns=[], rows=[], error="Access to the 'system' schema is restricted.")
                 safe_schema = req.schema_name.replace('"', '""')
                 await conn.execute(f'SET search_path TO "{safe_schema}"')
+            else:
+                await conn.execute("SET search_path TO public")
             
             limit = min(req.limit or 100, 100000)
             wrapped_sql = f"SELECT * FROM ({req.sql_text}) AS subquery LIMIT {limit}"
@@ -64,8 +76,9 @@ async def execute_preview(db: AsyncSession, req: QueryPreviewRequest) -> QueryPr
     return QueryPreviewResponse(columns=[], rows=[], error="Unsupported data source type")
 
 async def create_query(db: AsyncSession, query_in: QueryCreate):
-    if not await validate_sql(query_in.sql_text):
-        raise ValueError("SQL contains forbidden keywords")
+    await validate_sql(query_in.sql_text)
+    if query_in.schema_name and query_in.schema_name.lower().strip('"\ ') == 'system':
+        raise ValueError("Access to the 'system' schema is restricted.")
         
     db_obj = Query(
         workspace_id=query_in.workspace_id,
@@ -86,8 +99,10 @@ async def update_query(db: AsyncSession, query_id: uuid.UUID, query_in: QueryUpd
     if not db_obj:
         return None
         
-    if query_in.sql_text and not await validate_sql(query_in.sql_text):
-        raise ValueError("SQL contains forbidden keywords")
+    if query_in.sql_text:
+        await validate_sql(query_in.sql_text)
+    if query_in.schema_name and query_in.schema_name.lower().strip('"\ ') == 'system':
+        raise ValueError("Access to the 'system' schema is restricted.")
         
     update_data = query_in.model_dump(exclude_unset=True)
     for field, value in update_data.items():

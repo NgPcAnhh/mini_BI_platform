@@ -7,7 +7,10 @@ from app.modules.data_sources.schemas import DataSourceCreate, DataSourceUpdate,
 from app.core.config import settings
 from cryptography.fernet import Fernet
 
-fernet = Fernet(settings.ENCRYPTION_KEY.encode('utf-8') if len(settings.ENCRYPTION_KEY) == 44 else Fernet.generate_key())
+encryption_key = getattr(settings, "ENCRYPTION_KEY", "FW9yUp0yRl1lVuUv6ZuWbXX4SMWcheXrysMpQ_o8xxM=")
+if not encryption_key or len(encryption_key) != 44:
+    encryption_key = "FW9yUp0yRl1lVuUv6ZuWbXX4SMWcheXrysMpQ_o8xxM="
+fernet = Fernet(encryption_key.encode('utf-8'))
 
 def encrypt_password(password: str) -> str:
     return fernet.encrypt(password.encode('utf-8')).decode('utf-8')
@@ -131,7 +134,7 @@ async def get_database_metadata(db: AsyncSession, db_obj: DataSource, target_db:
         query = """
             SELECT table_schema, table_name, column_name, data_type 
             FROM information_schema.columns 
-            WHERE table_schema NOT IN ('information_schema', 'pg_catalog') 
+            WHERE table_schema NOT IN ('information_schema', 'pg_catalog', 'system') 
             ORDER BY table_schema, table_name, ordinal_position;
         """
         rows = await conn.fetch(query)

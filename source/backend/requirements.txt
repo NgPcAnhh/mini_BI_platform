@@ -6,3 +6,5 @@ psycopg2-binary
 pydantic
 pydantic-settings
 uvicorn
+aiosqlite
+cryptography

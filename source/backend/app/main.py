@@ -3,8 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 
 from contextlib import asynccontextmanager
-from app.core.database import engine, Base
+from app.core.database import engine, Base, AsyncSessionLocal
+from sqlalchemy import select
 import app.models # Ensure all models are imported
+import uuid
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
